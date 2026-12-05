@@ -137,6 +137,7 @@ Rejected options: btrfs RAID 5/6, SnapRAID, and btrfs over mdadm. See [ADR-020](
 | [ADR-021](docs/decisions/ADR-021-public-mirror-privacy-partitioning.md)     | Public-mirror privacy partitioning                      |
 | [ADR-022](docs/decisions/ADR-022-infrastructure-testing-strategy.md)        | Infrastructure testing strategy                         |
 | [ADR-023](docs/decisions/ADR-023-coredns-upstream-kyverno.md)               | Pin coreDNS upstream with Kyverno                       |
+| [ADR-024](docs/decisions/ADR-024-automated-cluster-upgrades.md)             | Automated Talos and Kubernetes upgrade flow             |
 | [ADR-H](docs/decisions/ADR-H-hardware-platform.md)                          | Hardware platform                                       |
 
 ## Phases
@@ -173,6 +174,11 @@ Existing runbooks:
 - `docs/runbooks/renovate-config-edit.md`: Change Renovate configuration safely
 - `docs/runbooks/talos-k8s-upgrade.md`: Run Talos and Kubernetes upgrades
 - `docs/runbooks/tofu-state-migration.md`: Migrate OpenTofu state
+
+The upgrade runbook also documents the one-command automation,
+`uv run python -m scripts.cluster_upgrade`, which merges ready upgrade PRs and
+applies the two phases. The operator starts it by hand at the maintenance
+window. See [ADR-024](docs/decisions/ADR-024-automated-cluster-upgrades.md).
 
 Planned runbooks:
 

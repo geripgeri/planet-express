@@ -4,6 +4,57 @@ Upgrade the Talos cluster (Talos minor/patch + Kubernetes minor). Follow top to
 bottom. Current cluster Talos version: v1.14.6. The worked example below uses
 v1.12.4 → v1.14.0, Kubernetes 1.35.8 → 1.37.0.
 
+## Automated upgrade
+
+For a normal two-phase upgrade, start the automation from the repository root
+on the host at the chosen maintenance window:
+
+```bash
+export FORGE_URL="https://forge.example.com"
+export FORGE_TOKEN="<host-local token>"
+export FORGE_REPO="<owner>/<repo>"
+uv run python -m scripts.cluster_upgrade
+```
+
+The operator starts this command by hand. No scheduler or timer starts it,
+and the tool never merges unattended. The operator decides when to start the
+command.
+The full decision is in
+[ADR-024](../decisions/ADR-024-automated-cluster-upgrades.md).
+
+The tool lists all open PRs, selects those whose diff changes only the expected
+version pins, and merges ready ones one at a time. Labels are not required.
+Revert PRs created by this tool are excluded, even when their diff changes the
+same pins.
+It checks the runbook preconditions before the first merge, reruns a failing
+CI check once, and stops if the check still fails. It applies the Talos phase
+first and the Kubernetes phase second, each from its own merged pin, and
+compares the declared pins with the live cluster after each phase. After both
+phases and the section 6 verification steps finish, it compares Argo CD
+application health with its pre-run baseline once. A change from healthy to
+unhealthy stops the run. An application that was already unhealthy and stays
+unhealthy does not stop the run.
+
+Failure behavior:
+
+- The tool stops at the first failed gate or verification. It prints the
+  reason and exits non-zero.
+- A Talos phase failure opens a revert PR for the Talos pin commit. A
+  Kubernetes phase failure, including the final health regression, opens a
+  revert PR for both pin commits.
+- The tool creates and pushes the revert branch, then opens the PR for
+  operator review. It never merges the revert PR.
+- A stop before any merge opens no revert PR, because no pin commit exists.
+
+A revert restores declared state in git. **Talos does not downgrade by
+itself.** A node that must return to an older Talos needs a reinstall from the
+installer image; see section 7. Out-of-scope PRs, including the Talos provider
+bump, are reported and left for manual work.
+
+The numbered steps below are the manual path and the exact commands the tool
+runs. Use them for unusual upgrades, provider bumps, and recovery. Keep them
+current when the tool's command set changes.
+
 ## 0. Control-plane sizing requirement
 
 The control-plane node (`talos-controller-01`) must run with at least
