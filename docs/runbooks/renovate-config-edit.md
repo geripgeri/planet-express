@@ -46,6 +46,11 @@ RENOVATE_CONFIG_FILE=renovate.json5 \
   `"replaceString"` showing the exact matched span, and the correct
   `packageFile` (`infrastructure/units/public/talos/talos-cluster/terragrunt.hcl`).
 - Kubernetes manager: `"currentValue": "1.37.0"` + `"extractVersion"` present.
+- Cilium manager: `"currentValue": "1.20.2"` + `"extractVersion"` present.
+  Cilium tags are `v`-prefixed, but the `matchStrings` regex captures only
+  digits. Without `extractVersionTemplate`, Renovate writes `v1.21.0` into the
+  file, re-extraction finds no dependency, and the branch fails with
+  `Error updating branch: update failure`.
 - Garage manager: `"depName": "Deuxfleurs/garage"`, `"currentValue": "2.3.0"`,
   `"datasource": "gitea-tags"`, live tag lookup resolves (`sourceUrl`
   present). The sandbox reaches git.deuxfleurs.fr.
