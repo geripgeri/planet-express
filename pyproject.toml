@@ -24,6 +24,7 @@ source = ["scripts"]
 
 [tool.coverage.report]
 show_missing = true
+fail_under = 100
 
 [tool.typos.default.extend-words]
 Hashi = "Hashi"
