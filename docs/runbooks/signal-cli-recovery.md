@@ -148,14 +148,26 @@ spec:
 EOF
 ```
 
-### 3. Copy the compose data and set ownership
+### 3. Copy the compose data and check ownership
 
 Run from the compose directory. The trailing dot copies the directory contents,
 not the directory itself.
 
 ```bash
 kubectl -n observability cp ./config/. signal-import:/home/.local/share/signal-cli/
-kubectl -n observability exec signal-import -- chown -R 1000:1000 /home/.local/share/signal-cli
+kubectl -n observability exec signal-import -- ls -lan /home/.local/share/signal-cli
+```
+
+The container runs as uid 1000, so `kubectl cp` creates the data files as
+1000\. `fsGroup: 1000` gives that group access to the mount. The mount root and
+`lost+found` stay root-owned; chowning them as uid 1000 fails and changes
+nothing.
+
+Only if the files under `data/` have the wrong owner, fix that directory as
+root:
+
+```bash
+kubectl -n observability exec -u 0 signal-import -- chown -R 1000:1000 /home/.local/share/signal-cli/data
 ```
 
 ### 4. Finish the move
