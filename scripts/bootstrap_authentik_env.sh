@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fill private Application and authentik placeholder tokens on the host.
+# Fill authentik slice placeholder tokens on the host.
 # Sources values from SOPS-encrypted infrastructure/secrets.yaml.
 # Idempotent: already-filled files are detected and skipped, except that a
 # generated database password is reused to keep db-secret and config-secret
@@ -28,8 +28,6 @@ APPS=(
   kubernetes/infrastructure/private/apps/authentik.yaml
   kubernetes/infrastructure/private/apps/authentik-infra.yaml
   kubernetes/infrastructure/private/apps/authentik-route.yaml
-  kubernetes/infrastructure/private/apps/signal-cli-rest-api.yaml
-  kubernetes/infrastructure/private/apps/signal-cli-rest-api-route.yaml
 )
 
 extract() {
