@@ -326,6 +326,8 @@
 
 - Phase 8 is a dedicated audit-and-tighten pass for cross-namespace paths
 
+- Known gap: ArgoCD creates the `observability` namespace for signal-cli-rest-api without a default-deny policy. Add the policy once the allowed callers are known
+
 **Rule SEC-06: Use `CiliumNetworkPolicy` CRDs, not standard `networking.k8s.io/v1 NetworkPolicy`.** **Implementation:**
 
 - `apiVersion: cilium.io/v2` on all network policy resources
