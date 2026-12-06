@@ -32,7 +32,7 @@ The shared-fate concern applies here too: signal-cli-rest-api runs inside the cl
 
 I will route alerts through Alertmanager's `webhook_configs` receiver to a signal-cli-rest-api instance running as a Kubernetes deployment in the `observability` namespace, delivering push notifications to a personal Signal account.
 
-signal-cli-rest-api is deployed with a ClusterIP service on port 8080. Alertmanager targets `http://signal-cli-rest-api.observability.svc:8080/v2/send`. I also expose the API at `signal.peidl.net` through the shared Gateway (see [ADR-005](ADR-005-cilium-gateway-api.md)) so other services and my own machine can call it. The route has no OIDC or forward auth. Authentik forward auth is not configured in this cluster yet, so anyone who can resolve the hostname can reach the API. That conflicts with rule AUTH-01. I accept the gap for this migration and add forward auth in a follow-up change.
+signal-cli-rest-api is deployed with a ClusterIP service on port 8080. Alertmanager targets `http://signal-cli-rest-api.observability.svc:8080/v2/send`. I also expose the API at `signal.peidl.net` through the shared Gateway (see [ADR-005](ADR-005-cilium-gateway-api.md)) so other services and my own machine can call it. The route has no OIDC or forward auth. Authentik forward auth is not configured in this cluster yet. The two API clients cannot send a token either: Home Assistant's signal_messenger integration has no auth setting, and Apprise sends Basic Auth only. I accept the AUTH-01 gap and keep `signal.peidl.net` resolvable on internal DNS only. Anyone on the internal network can still send messages as the registered number.
 
 ```yaml
 alertmanager:

@@ -193,7 +193,7 @@
 - Apps with native OIDC: configure the Authentik provider and application through the OpenTofu `goauthentik/authentik` provider
 - Apps without SSO: add an `ExtensionRef` forward auth filter to their `HTTPRoute` (see NET-03)
 - No service is exposed via the Gateway without either OIDC or forward auth configured
-- Known conflict: the signal-cli-rest-api route is unauthenticated because Authentik forward auth is not configured; see [ADR-012](decisions/ADR-012-alerting.md). Accepted for this migration; the follow-up adds auth
+- Known conflict: the signal-cli-rest-api route is unauthenticated because Authentik forward auth is not configured; see [ADR-012](decisions/ADR-012-alerting.md). Accepted with internal-DNS-only exposure; Home Assistant and Apprise cannot send a token
 
 **Rule AUTH-02: Manage all Authentik configuration via the OpenTofu provider, not the UI.** **Implementation:**
 
