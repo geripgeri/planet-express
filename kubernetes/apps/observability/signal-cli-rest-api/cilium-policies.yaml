@@ -1,0 +1,40 @@
+# Namespace egress default-deny. Ingress stays open so the gateway and
+# Alertmanager can reach workloads here (SEC-05).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: observability-default
+  namespace: observability
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+# signal-cli needs HTTPS to Signal's servers for sending and receiving.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: signal-cli-rest-api
+  namespace: observability
+spec:
+  endpointSelector:
+    matchLabels:
+      app: signal-cli-rest-api
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
