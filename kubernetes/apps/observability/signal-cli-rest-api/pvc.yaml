@@ -1,0 +1,13 @@
+# Three replicas: losing this volume unlinks the Signal account (ALT-02).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: signal-cli-rest-api
+  namespace: observability
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 100Mi

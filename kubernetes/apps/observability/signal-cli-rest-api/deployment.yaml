@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: signal-cli-rest-api
+  namespace: observability
+  labels:
+    app: signal-cli-rest-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: signal-cli-rest-api
+  template:
+    metadata:
+      labels:
+        app: signal-cli-rest-api
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: signal-cli-rest-api
+          image: bbernhard/signal-cli-rest-api:0.102
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: Europe/Budapest
+            - name: MODE
+              value: json-rpc
+          volumeMounts:
+            - name: data
+              mountPath: /home/.local/share/signal-cli
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: signal-cli-rest-api

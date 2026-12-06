@@ -32,7 +32,7 @@ The shared-fate concern applies here too: signal-cli-rest-api runs inside the cl
 
 I will route alerts through Alertmanager's `webhook_configs` receiver to a signal-cli-rest-api instance running as a Kubernetes deployment in the `observability` namespace, delivering push notifications to a personal Signal account.
 
-signal-cli-rest-api is deployed with a ClusterIP service on port 8080. No external exposure is required. Alertmanager targets `http://signal-cli-rest-api.observability.svc:8080/v2/send`.
+signal-cli-rest-api is deployed with a ClusterIP service on port 8080. Alertmanager targets `http://signal-cli-rest-api.observability.svc:8080/v2/send`. I also expose the API at `signal.peidl.net` through the shared Gateway (see [ADR-005](ADR-005-cilium-gateway-api.md)) so other services and my own machine can call it. The route has no OIDC or forward auth. Authentik forward auth is not configured in this cluster yet, so anyone who can resolve the hostname can reach the API. That conflicts with rule AUTH-01. I accept the gap for this migration and add forward auth in a follow-up change.
 
 ```yaml
 alertmanager:
@@ -54,7 +54,7 @@ alertmanager:
 
 `send_resolved: true` sends a follow-up notification when a firing alert clears. The grouping and repeat intervals are conservative by design: one notification when something starts firing, one when it clears, and a periodic reminder while it stays open. A homelab does not need sub-minute alerting latency.
 
-The sending phone number must be registered with Signal after initial deployment. That step needs an SMS verification code and cannot be automated, but it runs through the REST API, so no `kubectl exec` into the container is required. It is documented in the [Phase 6](../../README.md#phases) runbook. Registration data persists to a Longhorn (see [ADR-007](ADR-007-longhorn.md)) 3-replica PVC (not `longhorn-single-replica`) to survive pod restarts without re-registration.
+The first deployment imports the existing signal-cli data directory into the PVC, so the number stays registered and contacts keep their trust state. A fresh deployment without that data needs a one-time registration through the REST API with an SMS verification code. The import and registration paths are in the [signal-cli recovery runbook](../runbooks/signal-cli-recovery.md). Registration data persists to a Longhorn (see [ADR-007](ADR-007-longhorn.md)) 3-replica PVC (not `longhorn-single-replica`) to survive pod restarts without re-registration.
 
 ## Consequences
 
@@ -70,4 +70,5 @@ The sending phone number must be registered with Signal after initial deployment
 
 - No IRM workflows: no acknowledgement, no escalation, no runbook links in the notification. Not a gap for a solo operator, but it would be for a team
 - Alert delivery depends on the cluster being healthy enough to route. If Alertmanager cannot reach the webhook endpoint, no alerts get delivered whatever endpoint is chosen. A truly independent path (a sidecar process on the Proxmox host, for example) is more resilient but adds significant complexity for marginal gain on single-host hardware
+- External callers reach the API without authentication until forward auth is configured
 - Signal message history is not indexed or searchable. Post-incident review of "all alerts over the past 72 hours" comes from Alertmanager's storage and Grafana, not the message thread
