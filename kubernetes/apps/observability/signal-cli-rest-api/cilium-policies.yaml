@@ -1,5 +1,6 @@
 # Namespace egress default-deny. Ingress stays open so the gateway and
-# Alertmanager can reach workloads here (SEC-05).
+# Alertmanager can reach workloads here (SEC-05). Do not add an empty
+# ingress rule: Cilium treats it as default-deny ingress.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -7,8 +8,6 @@ metadata:
   namespace: observability
 spec:
   endpointSelector: {}
-  ingress:
-    - {}
   egress:
     - toEndpoints:
         - matchLabels:
