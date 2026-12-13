@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: forgejo_runner
+  author: Gergely Peidl
+  license: MIT
+  description: >
+    Installs the Forgejo Runner (release binary), writes config.yml, installs
+    Docker for the docker:// label, and manages the systemd service on the
+    Forgejo runner LXC guests.
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+
+dependencies: []

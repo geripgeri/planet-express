@@ -2,5 +2,9 @@
 # .ansible-lint
 
 exclude_paths:
+  - inventory/host_vars/forgejo-runner-2/vault.sops.yaml
+  - inventory/host_vars/forgejo-runner-1/vault.sops.yaml
   - inventory/host_vars/zoidberg/vault.sops.yaml
   - inventory/host_vars/garage-01/vault.sops.yaml
+  - inventory/host_vars/forgejo/vault.sops.yaml
+  - inventory/group_vars/forgejo_runners/vault.sops.yaml

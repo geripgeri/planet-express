@@ -16,9 +16,31 @@
 # the container and the guest accepts the lxc_admin SSH key.
 # See docs/runbooks/garage-lxc-setup.md for the full bootstrap flow.
 - name: Garage LXC guest setup
-  hosts: lxc
+  hosts: garage_server
   gather_facts: true
 
   roles:
     - role: garage
       tags: [garage]
+
+# Forgejo server guest setup. Runs after the forgejo-lxc OpenTofu unit
+# provisioned the container and the guest accepts the lxc_admin SSH key.
+- name: Forgejo server guest setup
+  hosts: forgejo_server
+  gather_facts: true
+
+  roles:
+    - role: forgejo
+      tags: [forgejo]
+
+# Forgejo runner guest setup. Runs after the forgejo-runner-1 and forgejo-runner-2
+# OpenTofu units provisioned the containers and the guests accept the lxc_admin
+# SSH key. The daemon starts only after the owner ran `forgejo-runner register`
+# on each guest, which writes /var/lib/forgejo-runner/.runner.
+- name: Forgejo runner guest setup
+  hosts: forgejo_runners
+  gather_facts: true
+
+  roles:
+    - role: forgejo_runner
+      tags: [forgejo_runner]

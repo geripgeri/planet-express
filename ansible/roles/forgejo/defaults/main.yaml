@@ -1,0 +1,35 @@
+---
+# Forgejo server version. The release asset is a single raw linux-amd64
+# executable downloaded from codeberg.org. The role installs exactly this
+# version and fails when the installed binary reports another version.
+# forgejo_checksum (sha256:<hex>) is OPTIONAL: when set it is enforced and a
+# mismatch hard-fails; when empty/absent the role installs over HTTPS-trust
+# and prints the computed sha256 for you to pin back here.
+# Upgrade: bump forgejo_version and forgejo_checksum together.
+forgejo_version: "17.0.2"
+forgejo_checksum: "sha256:760cf8c6da9fb344908eebd1ebf920b79620fce6ebb22efa8f8c1e483652c1ee"
+forgejo_binary_url: "https://codeberg.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/forgejo-{{ forgejo_version }}-linux-amd64"
+forgejo_binary_dest: /usr/local/bin/forgejo
+
+forgejo_user: git
+forgejo_config_path: /etc/forgejo/app.ini
+forgejo_data_dir: /var/lib/forgejo
+
+# Public URL. The role derives the cookie and SSH domain from its host part, so
+# this value must match the DNS name clients use. The default is an RFC 2606
+# example domain; set the real value in host_vars.
+forgejo_root_url: "https://forgejo.example.com"
+forgejo_http_addr: "0.0.0.0"
+forgejo_http_port: 3000
+# Built-in SSH server port. The guest sshd keeps port 22, so git over SSH uses
+# this port and every clone URL carries it.
+forgejo_ssh_port: 222
+
+# Required secrets. No defaults: Ansible owns app.ini, so every run must render
+# these from the host vault or the template task fails loudly. Values are
+# `openssl rand -hex 32`.
+# They live in ansible/inventory/host_vars/<host>/vault.sops.yaml together with:
+#   forgejo_admin_password: initial admin password, consumed once by
+#                           `forgejo admin user create` on the guest
+#   forgejo_oidc_client_secret: Authentik OIDC client secret, entered in the
+#                           site administration UI (not in app.ini)

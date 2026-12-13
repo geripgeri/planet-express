@@ -1,0 +1,25 @@
+# Managed by Ansible (ansible/roles/forgejo). Do not edit by hand.
+[Unit]
+Description=Forgejo git service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ forgejo_user }}
+Group={{ forgejo_user }}
+WorkingDirectory={{ forgejo_data_dir }}
+Environment=HOME={{ forgejo_data_dir }}
+Environment=GITEA_WORK_DIR={{ forgejo_data_dir }}
+ExecStart={{ forgejo_binary_dest }} web --config {{ forgejo_config_path }}
+Restart=on-failure
+RestartSec=5
+# Built-in SSH binds port 222 as user git.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+ProtectSystem=full
+ReadWritePaths={{ forgejo_data_dir }}
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

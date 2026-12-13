@@ -1,0 +1,19 @@
+# Managed by Ansible (ansible/roles/forgejo_runner). Do not edit by hand.
+[Unit]
+Description=Forgejo Runner
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User={{ forgejo_runner_user }}
+Group={{ forgejo_runner_user }}
+WorkingDirectory={{ forgejo_runner_state_dir }}
+Environment=HOME={{ forgejo_runner_state_dir }}
+ExecStart={{ forgejo_runner_binary_dest }} daemon -c {{ forgejo_runner_config_path }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

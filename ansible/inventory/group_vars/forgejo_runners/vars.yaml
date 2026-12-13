@@ -1,0 +1,33 @@
+---
+# Non-secret group vars for the two Forgejo runner guests. Registration is an
+# owner step: the role installs the runner, its config.yml, and Docker, but it
+# never writes the registration file /var/lib/forgejo-runner/.runner.
+#
+# The runner takes the Forgejo address from that file, not from config.yml, so
+# no URL belongs in the role. Register each guest after the role ran. Run from
+# the state dir so `.runner` lands there, and pass the managed config so the
+# registration uses its labels and capacity:
+#
+#   su forgejo-runner -c 'cd /var/lib/forgejo-runner && \
+#     /usr/local/bin/forgejo-runner register \
+#     -c /etc/forgejo-runner/config.yml \
+#     --no-interactive \
+#     --instance https://forgejo.example.com \
+#     --token <runner token> \
+#     --name forgejo-runner-1 \
+#     --labels ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-22.04'
+#
+# Replace the example domain with the real value. Then run the play again; it
+# starts the service once the registration file exists.
+#
+# Shared secret values live in the SOPS-encrypted group vault:
+# ansible/inventory/group_vars/forgejo_runners/vault.sops.yaml
+#
+#   forgejo_runner_gpg_key: Forgejo release signing key. Public by design, but
+#                           stored as ciphertext so the secret scanner does
+#                           not flag the high-entropy literal.
+#
+# Per-host values live in each guest's host vault:
+#
+#   ansible_host:  that guest's address from its own
+#                  network_config.forgejo_runner_* entry, set in the host vault

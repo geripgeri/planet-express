@@ -1,0 +1,43 @@
+; Managed by Ansible (ansible/roles/forgejo). Do not edit by hand.
+; Reference: https://forgejo.org/docs/latest/admin/config-cheat-sheet/
+
+APP_NAME = Forgejo
+RUN_USER = {{ forgejo_user }}
+RUN_MODE = prod
+WORK_PATH = {{ forgejo_data_dir }}
+APP_DATA_PATH = {{ forgejo_data_dir }}/data
+
+[server]
+PROTOCOL = http
+DOMAIN = {{ forgejo_root_url | urlsplit('hostname') }}
+ROOT_URL = {{ forgejo_root_url }}
+HTTP_ADDR = {{ forgejo_http_addr }}
+HTTP_PORT = {{ forgejo_http_port }}
+SSH_DOMAIN = {{ forgejo_root_url | urlsplit('hostname') }}
+SSH_PORT = {{ forgejo_ssh_port }}
+DISABLE_SSH = false
+START_SSH_SERVER = true
+SSH_LISTEN_PORT = {{ forgejo_ssh_port }}
+LFS_START_SERVER = true
+LFS_JWT_SECRET = {{ forgejo_lfs_jwt_secret }}
+OFFLINE_MODE = false
+
+[database]
+DB_TYPE = sqlite3
+PATH = {{ forgejo_data_dir }}/data/forgejo.db
+
+[repository]
+ROOT = {{ forgejo_data_dir }}/repositories
+
+; Skip the web installer: every setting comes from this file. The first admin
+; account is created on the guest with `forgejo admin user create`.
+[security]
+INSTALL_LOCK = true
+SECRET_KEY = {{ forgejo_secret_key }}
+INTERNAL_TOKEN = {{ forgejo_internal_token }}
+
+[oauth2]
+JWT_SECRET = {{ forgejo_jwt_secret }}
+
+[actions]
+ENABLED = true

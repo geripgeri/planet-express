@@ -1,0 +1,162 @@
+---
+# Installs the Forgejo server binary, its app.ini, and its systemd service.
+# Runs against the `forgejo_server` inventory group (bootstrap.yaml) after the
+# forgejo-lxc OpenTofu unit provisioned the container and the guest accepts the
+# lxc_admin SSH key.
+
+- name: Install Forgejo runtime packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - git
+      - git-lfs
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The package installs the timer disabled on a minimal guest; enable it so
+# security updates apply without a manual apt run.
+- name: Enable unattended security upgrades
+  ansible.builtin.systemd:
+    name: apt-daily-upgrade.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Create Forgejo system user
+  ansible.builtin.user:
+    name: "{{ forgejo_user }}"
+    home: "{{ forgejo_data_dir }}"
+    system: true
+    shell: /bin/bash
+    create_home: false
+
+- name: Create Forgejo data directory
+  ansible.builtin.file:
+    path: "{{ forgejo_data_dir }}"
+    state: directory
+    owner: "{{ forgejo_user }}"
+    group: "{{ forgejo_user }}"
+    mode: "0750"
+
+- name: Create Forgejo config directory
+  ansible.builtin.file:
+    path: "{{ forgejo_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: "{{ forgejo_user }}"
+    mode: "0750"
+
+- name: Get installed Forgejo binary version
+  ansible.builtin.command: "{{ forgejo_binary_dest }} --version"
+  register: forgejo_installed_version
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Download Forgejo binary
+  ansible.builtin.get_url:
+    url: "{{ forgejo_binary_url }}"
+    dest: "{{ forgejo_binary_dest }}"
+    mode: "0755"
+    # With a pin, checksum enforces it (get_url refetches on mismatch). Without
+    # a pin, force: true makes get_url re-download a stale existing file it
+    # otherwise skips for lack of a hash. Skip check mode: get_url still
+    # performs a live download there.
+    checksum: "{{ forgejo_checksum if forgejo_checksum != '' else omit }}"
+    force: "{{ forgejo_checksum == '' }}"
+    timeout: 120
+  when:
+    - not ansible_check_mode
+    - forgejo_installed_version.stdout is not search(forgejo_version | regex_escape)
+
+- name: Re-read installed Forgejo binary version after download
+  ansible.builtin.command: "{{ forgejo_binary_dest }} --version"
+  register: forgejo_installed_version
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Fail on Forgejo binary version mismatch
+  ansible.builtin.fail:
+    msg: "Installed forgejo binary reports '{{ forgejo_installed_version.stdout }}', expected forgejo_version '{{ forgejo_version }}'"
+  when:
+    - not ansible_check_mode
+    - forgejo_installed_version.stdout is not search(forgejo_version | regex_escape)
+
+- name: Compute installed Forgejo binary sha256
+  ansible.builtin.stat:
+    path: "{{ forgejo_binary_dest }}"
+    get_checksum: true
+    checksum_algorithm: sha256
+  register: forgejo_installed_stat
+  when: not ansible_check_mode
+
+- name: Record computed Forgejo checksum fact
+  ansible.builtin.set_fact:
+    forgejo_computed_checksum: "sha256:{{ forgejo_installed_stat.stat.checksum }}"
+  when: not ansible_check_mode
+
+- name: Fail on pinned Forgejo checksum mismatch
+  ansible.builtin.fail:
+    msg: "forgejo_checksum '{{ forgejo_checksum }}' does not match installed binary \
+'{{ forgejo_computed_checksum }}'; update the pin or clear forgejo_checksum to degrade"
+  when:
+    - not ansible_check_mode
+    - forgejo_checksum != ""
+    - forgejo_checksum != forgejo_computed_checksum
+
+- name: Announce computed checksum when Forgejo is unpinned
+  ansible.builtin.debug:
+    msg: "forgejo_checksum not pinned (HTTPS-trust install). Pin this value: forgejo_checksum: \
+{{ forgejo_computed_checksum }}"
+  when:
+    - not ansible_check_mode
+    - forgejo_checksum == ""
+
+- name: Template Forgejo configuration
+  ansible.builtin.template:
+    src: app.ini.j2
+    dest: "{{ forgejo_config_path }}"
+    owner: root
+    group: "{{ forgejo_user }}"
+    mode: "0640"
+  notify: Restart forgejo
+
+- name: Template Forgejo systemd unit
+  ansible.builtin.template:
+    src: forgejo.service.j2
+    dest: /etc/systemd/system/forgejo.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart forgejo
+
+- name: Enable and start Forgejo
+  ansible.builtin.systemd:
+    name: forgejo
+    daemon_reload: true
+    enabled: true
+    state: started
+
+# Config and unit templates notify a restart; run it now so the health check
+# probes the rendered app.ini, not the previous one.
+- name: Apply pending Forgejo restarts before the health check
+  ansible.builtin.meta: flush_handlers
+
+# The health endpoint answers before any repository exists, so it proves the
+# binary, the app.ini, and the service work together. INSTALL_LOCK in app.ini
+# skips the web installer, so no admin account exists until the owner runs
+# `forgejo admin user create` (see docs/runbooks/forgejo-migration.md).
+- name: Smoke-check Forgejo health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ forgejo_http_port }}/api/healthz"
+    status_code: 200
+  register: forgejo_health
+  retries: 10
+  delay: 3
+  until: forgejo_health.status == 200
+  changed_when: false
+  when: not ansible_check_mode

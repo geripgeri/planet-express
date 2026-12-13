@@ -1,0 +1,18 @@
+---
+# Non-secret host vars for the Forgejo guest. Secrets live beside this file in
+# vault.sops.yaml, which the owner creates on the Proxmox host (that host holds
+# the sops age key). Required keys, each `openssl rand -hex 32`:
+#
+#   forgejo_secret_key:          cookie and CSRF signing key
+#   forgejo_internal_token:      internal API token
+#   forgejo_jwt_secret:          OAuth2 JWT signing key
+#   forgejo_lfs_jwt_secret:      LFS token signing key
+#
+# Also in the vault:
+#
+#   forgejo_admin_password:      initial admin password, used once by
+#                                `forgejo admin user create --admin`
+#   forgejo_oidc_client_secret:  Authentik OIDC client secret, entered in the
+#                                site administration UI
+#   ansible_host:                address part of network_config.forgejo_lxc.ip
+#   forgejo_root_url:            public URL, overriding the placeholder default

@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: forgejo
+  author: Gergely Peidl
+  license: MIT
+  description: >
+    Installs the Forgejo server (release binary), writes app.ini, and manages
+    the systemd service on the Forgejo LXC guest.
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+
+dependencies: []

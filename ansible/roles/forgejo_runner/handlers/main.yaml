@@ -1,0 +1,9 @@
+---
+# An unregistered runner has no running service to restart, and the systemd
+# task that enables it reloads the unit anyway.
+- name: Restart forgejo-runner
+  ansible.builtin.systemd:
+    name: forgejo-runner
+    state: restarted
+    daemon_reload: true
+  when: forgejo_runner_registration is defined and forgejo_runner_registration.stat.exists

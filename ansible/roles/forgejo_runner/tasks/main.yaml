@@ -1,0 +1,172 @@
+---
+# Installs the Forgejo Runner binary, its config.yml, and its systemd service,
+# and installs Docker, which the docker:// label needs to start job containers.
+# Runs against the `forgejo_runners` inventory group (bootstrap.yaml) after the
+# forgejo-runner-* OpenTofu units provisioned the containers and the guests
+# accept the lxc_admin SSH key.
+#
+# The binary is staged in {{ forgejo_runner_download_dir }} and reaches
+# {{ forgejo_runner_binary_dest }} only after `gpg --verify` accepts its
+# detached signature, following the Forgejo binary installation guide.
+#
+# The registration file is owner-managed: `forgejo-runner register` writes
+# /var/lib/forgejo-runner/.runner against the live Forgejo instance, so the role
+# neither writes that file nor starts the daemon without it.
+
+- name: Install Forgejo Runner runtime packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - docker.io
+      - dirmngr
+      - git
+      - gnupg
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create Forgejo Runner system user
+  ansible.builtin.user:
+    name: "{{ forgejo_runner_user }}"
+    home: "{{ forgejo_runner_state_dir }}"
+    groups: docker
+    append: true
+    system: true
+    shell: /bin/bash
+    create_home: false
+
+- name: Create Forgejo Runner state directory
+  ansible.builtin.file:
+    path: "{{ forgejo_runner_state_dir }}"
+    state: directory
+    owner: "{{ forgejo_runner_user }}"
+    group: "{{ forgejo_runner_user }}"
+    mode: "0750"
+
+- name: Create Forgejo Runner config directory
+  ansible.builtin.file:
+    path: "{{ forgejo_runner_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: "{{ forgejo_runner_user }}"
+    mode: "0750"
+
+- name: Get installed Forgejo Runner version
+  ansible.builtin.command: "{{ forgejo_runner_binary_dest }} -v"
+  register: forgejo_runner_installed_version
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+# The probe above skips these tasks while the installed version matches, so a
+# version bump is the only path that downloads. force: true is what makes the
+# download happen at all: without a checksum get_url skips an existing dest.
+- name: Download Forgejo Runner binary candidate
+  ansible.builtin.get_url:
+    url: "{{ forgejo_runner_binary_url }}"
+    dest: "{{ forgejo_runner_download_dir }}/forgejo-runner"
+    mode: "0755"
+    force: true
+    timeout: 120
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+- name: Download Forgejo Runner binary signature
+  ansible.builtin.get_url:
+    url: "{{ forgejo_runner_binary_url }}.asc"
+    dest: "{{ forgejo_runner_download_dir }}/forgejo-runner.asc"
+    mode: "0644"
+    force: true
+    timeout: 120
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+- name: Import Forgejo release signing key
+  ansible.builtin.command:
+    cmd: "gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys {{ forgejo_runner_gpg_key }}"
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+# A bad or missing signature stops the play here, before the candidate reaches
+# /usr/local/bin. The key is the one the Forgejo binary install guide publishes.
+- name: Verify Forgejo Runner binary signature
+  ansible.builtin.command:
+    cmd: "gpg --batch --verify {{ forgejo_runner_download_dir }}/forgejo-runner.asc {{ forgejo_runner_download_dir }}/forgejo-runner"
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+- name: Install verified Forgejo Runner binary
+  ansible.builtin.copy:
+    src: "{{ forgejo_runner_download_dir }}/forgejo-runner"
+    dest: "{{ forgejo_runner_binary_dest }}"
+    remote_src: true
+    mode: "0755"
+  notify: Restart forgejo-runner
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+- name: Re-read installed Forgejo Runner version after download
+  ansible.builtin.command: "{{ forgejo_runner_binary_dest }} -v"
+  register: forgejo_runner_installed_version
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Fail on Forgejo Runner binary version mismatch
+  ansible.builtin.fail:
+    msg: "Installed forgejo-runner reports '{{ forgejo_runner_installed_version.stdout }}'; expected {{ forgejo_runner_version }}"
+  when:
+    - not ansible_check_mode
+    - forgejo_runner_installed_version.stdout is not search(forgejo_runner_version | regex_escape)
+
+- name: Template Forgejo Runner configuration
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ forgejo_runner_config_path }}"
+    owner: root
+    group: "{{ forgejo_runner_user }}"
+    mode: "0640"
+  notify: Restart forgejo-runner
+
+- name: Template Forgejo Runner systemd unit
+  ansible.builtin.template:
+    src: forgejo-runner.service.j2
+    dest: /etc/systemd/system/forgejo-runner.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart forgejo-runner
+
+- name: Enable and start Docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Check for the owner-generated runner registration
+  ansible.builtin.stat:
+    path: "{{ forgejo_runner_state_dir }}/.runner"
+  register: forgejo_runner_registration
+
+- name: Enable Forgejo Runner service
+  ansible.builtin.systemd:
+    name: forgejo-runner
+    daemon_reload: true
+    enabled: true
+
+# Without .runner the daemon exits immediately, which would leave a failed unit
+# on every run. Registration is the owner step in
+# docs/runbooks/forgejo-migration.md.
+- name: Start Forgejo Runner service
+  ansible.builtin.systemd:
+    name: forgejo-runner
+    state: started
+  when: forgejo_runner_registration.stat.exists

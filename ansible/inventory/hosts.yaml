@@ -4,5 +4,14 @@ all:
             hosts:
                 zoidberg:
         lxc:
-            hosts:
-                garage-01:
+            children:
+                garage_server:
+                    hosts:
+                        garage-01:
+                forgejo_server:
+                    hosts:
+                        forgejo:
+                forgejo_runners:
+                    hosts:
+                        forgejo-runner-1:
+                        forgejo-runner-2:

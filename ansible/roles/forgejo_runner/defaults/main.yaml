@@ -1,0 +1,33 @@
+---
+# Forgejo Runner version. The release asset is a single raw linux-amd64
+# executable downloaded from code.forgejo.org, plus its detached OpenPGP
+# signature. The role installs exactly this version, verifies the signature, and
+# fails when the installed binary reports another version.
+# Upgrade: bump forgejo_runner_version.
+forgejo_runner_version: "13.0.0"
+forgejo_runner_release_url: "https://code.forgejo.org/forgejo/runner/releases/download"
+forgejo_runner_binary_url: "{{ forgejo_runner_release_url }}/v{{ forgejo_runner_version }}/forgejo-runner-{{ forgejo_runner_version }}-linux-amd64"
+forgejo_runner_binary_dest: /usr/local/bin/forgejo-runner
+# The release signing key is read from the SOPS-encrypted runner group vault.
+# See ansible/inventory/group_vars/forgejo_runners/vault.sops.yaml.
+# Download and signature staging area. The binary reaches binary_dest only after
+# `gpg --verify` accepts it.
+forgejo_runner_download_dir: /var/tmp
+
+forgejo_runner_user: forgejo-runner
+forgejo_runner_config_path: /etc/forgejo-runner/config.yml
+forgejo_runner_state_dir: /var/lib/forgejo-runner
+
+# Concurrent jobs per runner guest. Two guests at capacity 2 give four slots.
+forgejo_runner_capacity: 2
+
+# Container image for `runs-on: ubuntu-latest` jobs. Ubuntu 22.04 based, with
+# the tooling GitHub runner images carry. Workflows install tofu, uv, and sops
+# themselves.
+forgejo_runner_image: "ghcr.io/catthehacker/ubuntu:act-22.04"
+
+# The server address is not part of config.yml. `forgejo-runner register
+# --instance https://forgejo.example.com` writes it, with the runner token, into
+# the registration file /var/lib/forgejo-runner/.runner. The role never writes
+# that file and never starts the daemon without it; see the owner step in
+# ansible/inventory/group_vars/forgejo_runners/vars.yaml.
