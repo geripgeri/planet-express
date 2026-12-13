@@ -66,3 +66,28 @@ run "one_container_planned_per_input_entry" {
     error_message = "exactly one container must be planned per input entry"
   }
 }
+
+run "features_block_carries_each_enabled_flag" {
+  command = plan
+
+  variables {
+    container_details = {
+      target_node  = "zoidberg"
+      ostemplate   = "local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst"
+      storage      = "local-lvm"
+      nameserver   = "192.0.2.53 192.0.2.54"
+      unprivileged = true
+      start        = false
+      onboot       = false
+      nesting      = true
+      keyctl       = true
+    }
+  }
+
+  assert {
+    condition = alltrue([
+      for f in proxmox_lxc.this["tftest-unit-lxc"].features : f.nesting && f.keyctl
+    ])
+    error_message = "nesting and keyctl must reach the features block"
+  }
+}

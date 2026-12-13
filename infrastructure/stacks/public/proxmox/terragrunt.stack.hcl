@@ -32,3 +32,18 @@ unit "garage_lxc" {
   source = "${local.repo_root}/infrastructure/units/public/proxmox/garage-lxc"
   path   = "proxmox/garage-lxc"
 }
+
+unit "forgejo_lxc" {
+  source = "${local.repo_root}/infrastructure/units/public/proxmox/forgejo-lxc"
+  path   = "proxmox/forgejo-lxc"
+}
+
+unit "forgejo_runner_1" {
+  source = "${local.repo_root}/infrastructure/units/public/proxmox/forgejo-runner-1"
+  path   = "proxmox/forgejo-runner-1"
+}
+
+unit "forgejo_runner_2" {
+  source = "${local.repo_root}/infrastructure/units/public/proxmox/forgejo-runner-2"
+  path   = "proxmox/forgejo-runner-2"
+}
