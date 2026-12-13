@@ -20,7 +20,6 @@ class PinChange:
 
     path: str
     key: str
-    old: str
     new: str
 
 

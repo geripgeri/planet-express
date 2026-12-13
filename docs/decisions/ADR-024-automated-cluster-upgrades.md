@@ -57,6 +57,7 @@ The run performs these gates in order:
    as a new upgrade. Report out-of-scope pull requests, including the Talos
    provider bump, and leave them for manual work.
    Two in-scope pull requests of the same kind stop the run instead of guessing.
+   A pull request that changes only the Ansible ISO pin is out of scope.
 2. **Preconditions.** Before the first merge, require a control plane with at
    least 4 vCPU and 4 GB RAM, the Talos provider pinned to `0.12.0` with a
    matching lockfile, a clean git tree on `main`, and `tofu`, `terragrunt`,
@@ -92,7 +93,8 @@ The run performs these gates in order:
    health regression, opens a revert PR for both pin commits. The tool creates
    and pushes the revert branch, then opens the PR for operator review. It
    never merges the revert PR. A stop before any merge opens no revert PR,
-   because no pin commit exists.
+   because no pin commit exists. A failure in the runbook version edit after
+   health passes opens no revert PR.
 
 The revert restores declared state in git. It does not downgrade Talos on the
 nodes. The revert PR body states that limit; a node that must move back to an

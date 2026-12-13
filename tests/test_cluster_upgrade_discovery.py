@@ -33,6 +33,15 @@ K8S_DIFF = f"""\
 +  kubernetes_version = "1.31.5"
 """
 
+ISO_ONLY_DIFF = f"""\
+--- a/{ANSIBLE_PATH}
++++ b/{ANSIBLE_PATH}
+@@ -4,3 +4,3 @@
+  proxmox_base_enabled: true
+-proxmox_base_talos_iso_version: v1.14.6
++proxmox_base_talos_iso_version: v1.14.7
+"""
+
 PROVIDER_DIFF = """\
 --- a/infrastructure/units/public/talos/talos-cluster/providers.tf
 +++ b/infrastructure/units/public/talos/talos-cluster/providers.tf
@@ -95,8 +104,8 @@ another_talos_pr = PrInfo(217, "sha217", TALOS_DIFF)
 
 def test_changed_pins_parses_talos_diff():
     assert changed_pins(TALOS_DIFF) == (
-        PinChange(TALOS_PATH, "version", "v1.14.6", "v1.14.7"),
-        PinChange(ANSIBLE_PATH, "proxmox_base_talos_iso_version", "v1.14.6", "v1.14.7"),
+        PinChange(TALOS_PATH, "version", "v1.14.7"),
+        PinChange(ANSIBLE_PATH, "proxmox_base_talos_iso_version", "v1.14.7"),
     )
 
 
@@ -128,6 +137,10 @@ def test_classify_k8s_pin():
     assert classify(k8s_pr) is PinKind.K8S
 
 
+def test_iso_only_pin_is_out_of_scope():
+    assert classify(PrInfo(222, "sha222", ISO_ONLY_DIFF)) is PinKind.OTHER
+
+
 def test_revert_pr_is_out_of_scope():
     revert = PrInfo(
         226,
@@ -153,9 +166,7 @@ def test_empty_diff_is_out_of_scope():
 
 def test_comment_change_in_other_file_is_out_of_scope():
     # A pin change plus a non-assignment edit elsewhere must not be merged.
-    assert changed_pins(COMMENT_DIFF) == (
-        PinChange(TALOS_PATH, "version", "v1.14.6", "v1.14.7"),
-    )
+    assert changed_pins(COMMENT_DIFF) == (PinChange(TALOS_PATH, "version", "v1.14.7"),)
     pr = PrInfo(4, "sha4", COMMENT_DIFF)
     assert classify(pr) is PinKind.OTHER
 

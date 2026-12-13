@@ -20,8 +20,13 @@ def test_pin_kind_values():
     )
 
 
+def test_pin_change_carries_only_path_key_and_new_value():
+    change = PinChange("a.tf", "version", "v1.14.7")
+    assert (change.path, change.key, change.new) == ("a.tf", "version", "v1.14.7")
+
+
 def test_dataclasses_are_frozen():
-    change = PinChange("a.tf", "version", "v1.14.6", "v1.14.7")
+    change = PinChange("a.tf", "version", "v1.14.7")
     with pytest.raises(FrozenInstanceError):
         change.key = "kubernetes_version"
     assert CheckInfo("Tofu Plan", "failure", "/u").status == "failure"

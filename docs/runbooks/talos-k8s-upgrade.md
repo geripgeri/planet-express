@@ -44,12 +44,14 @@ Failure behavior:
   revert PR for both pin commits.
 - The tool creates and pushes the revert branch, then opens the PR for
   operator review. It never merges the revert PR.
-- A stop before any merge opens no revert PR, because no pin commit exists.
+- A stop before any merge opens no revert PR, because no pin commit exists. A
+  failure in the runbook version edit after the health check opens no revert PR.
 
 A revert restores declared state in git. **Talos does not downgrade by
 itself.** A node that must return to an older Talos needs a reinstall from the
 installer image; see section 7. Out-of-scope PRs, including the Talos provider
-bump, are reported and left for manual work.
+bump, are reported and left for manual work. The same applies to a pull
+request that changes only the Ansible ISO pin.
 
 The numbered steps below are the manual path and the exact commands the tool
 runs. Use them for unusual upgrades, provider bumps, and recovery. Keep them

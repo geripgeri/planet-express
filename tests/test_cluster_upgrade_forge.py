@@ -140,6 +140,25 @@ def test_open_prs_reads_all_open_prs():
     assert not any("labels=" in r.full_url for r in opener.requests)
 
 
+def test_open_prs_reads_every_page():
+    full_page = [pr_payload(number, f"sha{number}") for number in range(200, 250)]
+    last_page = [pr_payload(300, "sha300")]
+
+    def handler(request: Request) -> bytes:
+        if "/pulls?" in request.full_url:
+            if "page=2" in request.full_url:
+                return json.dumps(last_page).encode()
+            return json.dumps(full_page).encode()
+        return REAL_DIFF.encode()
+
+    client, opener = make_client(handler)
+    prs = client.open_prs()
+    assert [p.number for p in prs] == list(range(200, 250)) + [300]
+    listing_urls = [r.full_url for r in opener.requests if "/pulls?" in r.full_url]
+    assert any("page=1" in url for url in listing_urls)
+    assert any("page=2" in url for url in listing_urls)
+
+
 def test_pull_request_returns_head_sha():
     payload = pr_payload(216, "d110da3")
 
@@ -158,9 +177,7 @@ def test_pull_diff_returns_real_pack_unchanged():
     client, opener = make_client(lambda _req: REAL_DIFF.encode())
     assert client.pull_diff(216) == REAL_DIFF
     assert opener.requests[-1].full_url.endswith("/pulls/216.diff")
-    assert changed_pins(REAL_DIFF) == (
-        PinChange(TALOS_PATH, "version", "v1.14.6", "v1.14.7"),
-    )
+    assert changed_pins(REAL_DIFF) == (PinChange(TALOS_PATH, "version", "v1.14.7"),)
 
 
 def test_merge_pr_posts_to_merge_endpoint():

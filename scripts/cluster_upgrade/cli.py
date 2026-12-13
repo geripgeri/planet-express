@@ -121,16 +121,23 @@ def _runbook_commit_command() -> str:
 
 
 def _poll_versions(
-    deps: Deps, kubelet_pin: str | None, baseline_kubelets: Sequence[str]
+    deps: Deps,
+    kubelet_pin: str | None,
+    baseline_kubelets: Sequence[str],
+    *,
+    talos_pin: str | None = None,
 ) -> tuple[str, tuple[str, ...]]:
     """Wait for live versions to settle, then return the observed values."""
     observed = versions(*_version_outputs(deps))
     for attempt in range(_VERSION_ATTEMPTS):
-        _, kubelets = observed
+        live_talos, kubelets = observed
         matching = (
-            kubelet_pin is not None
-            and all(version == kubelet_pin for version in kubelets)
-        ) or (kubelet_pin is None and kubelets == tuple(baseline_kubelets))
+            (
+                kubelet_pin is not None
+                and all(version == kubelet_pin for version in kubelets)
+            )
+            or (kubelet_pin is None and kubelets == tuple(baseline_kubelets))
+        ) and (talos_pin is None or live_talos == talos_pin)
         if matching:
             return observed
         if attempt < _VERSION_ATTEMPTS - 1:
@@ -145,7 +152,9 @@ def _verify_phase(
     """Compare the live cluster with the pins of the merged phase."""
     if kind is PinKind.TALOS:
         talos_pin = _new_pin(pr, "version")
-        live_talos, live_kubelets = _poll_versions(deps, None, baseline_kubelets)
+        live_talos, live_kubelets = _poll_versions(
+            deps, None, baseline_kubelets, talos_pin=talos_pin
+        )
         if live_talos != talos_pin:
             raise RunStop(f"Talos tag {live_talos} does not match pin {talos_pin}")
         if live_kubelets != tuple(baseline_kubelets):
@@ -258,6 +267,8 @@ def main(deps: Deps) -> int:
         if regressions:
             raise RunStop(f"Argo CD health regression: {', '.join(regressions)}")
         if talos_pin:
+            # Health passed. A bookkeeping failure here must not revert pins.
+            failed = PinKind.OTHER
             update_runbook_version(_RUNBOOK, talos_pin)
             run_all([_runbook_commit_command()], deps.run)
         print("Upgrade complete.")
@@ -269,14 +280,14 @@ def main(deps: Deps) -> int:
         if targets:
             try:
                 _prepare_revert_branch(deps, targets)
+                number = deps.forge.create_revert_pr(
+                    _BASE_BRANCH,
+                    _REVERT_BRANCH,
+                    _REVERT_TITLE,
+                    revert_body(targets, reason),
+                )
             except Exception as revert_error:  # noqa: BLE001 - report any revert failure
                 print(f"Revert preparation failed: {_stop_reason(revert_error)}")
                 return 1
-            number = deps.forge.create_revert_pr(
-                _BASE_BRANCH,
-                _REVERT_BRANCH,
-                _REVERT_TITLE,
-                revert_body(targets, reason),
-            )
             print(f"Revert PR #{number}: {', '.join(targets)}")
         return 1

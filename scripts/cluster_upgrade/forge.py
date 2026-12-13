@@ -20,6 +20,7 @@ from scripts.cluster_upgrade.model import CheckInfo, PrInfo, RunStop
 # Verified against the 1.27 API docs and routers/api/v1/repo/action.go.
 RERUN_ACTION_PATH = "/actions/runs/{run_id}/rerun"
 
+_PR_PAGE_SIZE = 50
 _RUN_ID = re.compile(r"/actions/runs/(\d+)")
 
 
@@ -88,9 +89,17 @@ class GiteaClient:
 
     def open_prs(self) -> list[PrInfo]:
         """Return open pull requests. The caller's diff guard decides scope."""
-        query = urlencode({"state": "open"})
-        payload = json.loads(self._get(f"/pulls?{query}"))
-        return [self._pr_info(pr, self.pull_diff(pr["number"])) for pr in payload]
+        prs: list[PrInfo] = []
+        page = 1
+        while True:
+            query = urlencode({"state": "open", "limit": _PR_PAGE_SIZE, "page": page})
+            payload = json.loads(self._get(f"/pulls?{query}"))
+            prs.extend(
+                self._pr_info(pr, self.pull_diff(pr["number"])) for pr in payload
+            )
+            if len(payload) < _PR_PAGE_SIZE:
+                return prs
+            page += 1
 
     def pull_request(self, number: int) -> PrInfo:
         """Return one pull request with its current head SHA and diff."""

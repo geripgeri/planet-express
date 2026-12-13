@@ -704,6 +704,23 @@ def test_talos_tag_mismatch_reverts_talos_pin():
     assert TALOS_MERGED_SHA in forge.revert_prs[0]["body"]
 
 
+def test_talos_phase_waits_for_new_server_tag():
+    talos = [
+        talos_output("v1.14.6"),
+        talos_output("v1.14.6"),
+        talos_output("v1.14.7"),
+    ]
+    nodes = [
+        nodes_output("v1.37.1"),
+        nodes_output("v1.37.1"),
+        nodes_output("v1.37.1"),
+        nodes_output("v1.37.2"),
+    ]
+    deps, forge, _runner, _reader = make_deps(runner=Runner(talos, nodes))
+    assert cli.main(deps) == 0
+    assert forge.revert_prs == []
+
+
 def test_talos_phase_kubelet_mismatch_reverts_talos_pin():
     talos, _nodes = normal_versions()
     deps, forge, _runner, _reader = make_deps(
@@ -878,7 +895,18 @@ def test_runbook_version_edit_is_committed(runbook_file):
     assert expected in runner.commands
 
 
-def test_unexpected_runbook_error_after_merge_still_opens_revert_pr(
+def test_runbook_commit_failure_after_health_passes_opens_no_revert_pr(capsys):
+    talos, nodes = normal_versions()
+    deps, forge, _runner, _reader = make_deps(
+        runner=Runner(talos, nodes, fail_on="git commit")
+    )
+    assert cli.main(deps) == 1
+    assert forge.merged == [216, 219]
+    assert forge.revert_prs == []
+    assert "Stopped: command failed with 3: git add" in capsys.readouterr().out
+
+
+def test_unexpected_runbook_error_after_health_passes_opens_no_revert_pr(
     monkeypatch, capsys
 ):
     def broken_update(_path: Path, _version: str) -> None:
@@ -888,7 +916,7 @@ def test_unexpected_runbook_error_after_merge_still_opens_revert_pr(
     deps, forge, _runner, _reader = make_deps()
     assert cli.main(deps) == 1
     assert forge.merged == [216, 219]
-    assert forge.revert_prs[0]["targets"] == [TALOS_MERGED_SHA, K8S_MERGED_SHA]
+    assert forge.revert_prs == []
     assert "unexpected ValueError: runbook line missing" in capsys.readouterr().out
 
 
@@ -909,6 +937,21 @@ def test_unexpected_health_error_after_merge_still_opens_revert_pr(monkeypatch, 
     assert forge.merged == [216, 219]
     assert forge.revert_prs[0]["targets"] == [TALOS_MERGED_SHA, K8S_MERGED_SHA]
     assert "unexpected KeyError: 'health'" in capsys.readouterr().out
+
+
+def test_duplicate_revert_pr_reports_cleanly(monkeypatch, capsys):
+    deps, forge, _runner, _reader = make_deps(
+        health=[applications(), applications("Degraded")]
+    )
+
+    def duplicate(base, head, title, body):
+        raise RunStop("POST /pulls 422: pull request already exists")
+
+    monkeypatch.setattr(forge, "create_revert_pr", duplicate)
+    assert cli.main(deps) == 1
+    output = capsys.readouterr().out
+    assert "Argo CD health regression" in output
+    assert "Revert preparation failed: POST /pulls 422" in output
 
 
 def test_revert_preparation_failure_reports_both_errors(capsys):

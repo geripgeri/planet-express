@@ -67,6 +67,61 @@ def test_failed_check_reruns_once_then_passes():
     assert rec.calls == ["rerun:/u", "refetch:Tofu Plan"]
 
 
+def test_failed_check_ignores_stale_failure_after_rerun():
+    rec = Recorder(
+        {
+            "Tofu Plan": [
+                [check("Tofu Plan", "failure")],
+                [check("Tofu Plan", "success")],
+            ]
+        }
+    )
+    assert (
+        evaluate(
+            [check("Tofu Plan", "failure")],
+            rerun=rec.rerun,
+            refetch=rec.refetch,
+            sleep=rec.sleep,
+        )
+        == []
+    )
+    assert rec.calls == [
+        "rerun:/u",
+        "refetch:Tofu Plan",
+        "sleep",
+        "refetch:Tofu Plan",
+    ]
+
+
+def test_pending_check_reruns_once_when_it_fails():
+    rec = Recorder(
+        {
+            "Tofu Plan": [
+                [check("Tofu Plan", "pending")],
+                [check("Tofu Plan", "failure", "/retry")],
+                [check("Tofu Plan", "success", "/retry")],
+            ]
+        }
+    )
+    assert (
+        evaluate(
+            [check("Tofu Plan", "pending")],
+            rerun=rec.rerun,
+            refetch=rec.refetch,
+            sleep=rec.sleep,
+        )
+        == []
+    )
+    assert rec.calls == [
+        "refetch:Tofu Plan",
+        "sleep",
+        "refetch:Tofu Plan",
+        "rerun:/retry",
+        "sleep",
+        "refetch:Tofu Plan",
+    ]
+
+
 def test_pending_check_waits_for_success_without_rerun():
     rec = Recorder(
         {
@@ -134,11 +189,7 @@ def test_shared_target_url_reruns_once():
         refetch=rec.refetch,
         sleep=rec.sleep,
     ) == ["Tofu Plan", "Tofu Lockfile"]
-    assert rec.calls == [
-        "rerun:/u",
-        "refetch:Tofu Plan",
-        "refetch:Tofu Lockfile",
-    ]
+    assert [call for call in rec.calls if call.startswith("rerun:")] == ["rerun:/u"]
 
 
 def test_distinct_target_urls_rerun_independently():

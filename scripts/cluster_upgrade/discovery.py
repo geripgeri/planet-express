@@ -47,7 +47,7 @@ def changed_pins(diff: str) -> tuple[PinChange, ...]:
         elif line.startswith("+") and old is not None:
             new = _parse_pin_line(line)
             if new is not None and new[0] == old[0]:
-                changes.append(PinChange(path, old[0], old[1], new[1]))
+                changes.append(PinChange(path, old[0], new[1]))
             old = None
     return tuple(changes)
 
@@ -84,7 +84,13 @@ def classify(pr: PrInfo) -> PinKind:
     kinds = {_EXPECTED_PIN_KIND.get((change.path, change.key)) for change in changes}
     if not changes or None in kinds or len(kinds) != 1 or _unexpected_changes(pr.diff):
         return PinKind.OTHER
-    return kinds.pop()
+    kind = kinds.pop()
+    assert kind is not None
+    if kind is PinKind.TALOS and not any(
+        change.path == _TALOS_HCL and change.key == "version" for change in changes
+    ):
+        return PinKind.OTHER
+    return kind
 
 
 def order(prs: Sequence[PrInfo]) -> tuple[list[PrInfo], list[PrInfo]]:
