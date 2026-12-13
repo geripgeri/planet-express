@@ -42,10 +42,6 @@ variable "container_details" {
     nameserver      = string
     unprivileged    = bool
     nesting         = optional(bool, false)
-    keyctl          = optional(bool, false)
-    mknod           = optional(bool, false)
-    fuse            = optional(bool, false)
-    mount           = optional(bool, false)
     ssh_public_keys = optional(string)
     start           = bool
     onboot          = bool

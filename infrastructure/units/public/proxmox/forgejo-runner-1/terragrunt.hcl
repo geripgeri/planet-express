@@ -27,10 +27,9 @@ inputs = {
     storage      = "local-lvm"
     nameserver   = local.proxmox_base.locals.guest_nameservers
     unprivileged = true
-    # Docker job containers need nesting and keyctl inside the unprivileged
-    # LXC; the catalog emits every feature flag once the block exists.
+    # Docker job containers need nesting inside the unprivileged LXC.
+    # The Proxmox API token cannot set other feature flags.
     nesting         = true
-    keyctl          = true
     ssh_public_keys = local.proxmox_base.locals.secret_vars.ssh_keys.lxc_admin
     start           = true
     onboot          = true

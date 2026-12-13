@@ -80,14 +80,13 @@ run "features_block_carries_each_enabled_flag" {
       start        = false
       onboot       = false
       nesting      = true
-      keyctl       = true
     }
   }
 
   assert {
-    condition = alltrue([
-      for f in proxmox_lxc.this["tftest-unit-lxc"].features : f.nesting && f.keyctl
+    condition = length(proxmox_lxc.this["tftest-unit-lxc"].features) == 1 && alltrue([
+      for f in proxmox_lxc.this["tftest-unit-lxc"].features : f.nesting
     ])
-    error_message = "nesting and keyctl must reach the features block"
+    error_message = "features must contain only nesting"
   }
 }

@@ -29,23 +29,12 @@ resource "proxmox_lxc" "this" {
 
   ssh_public_keys = var.container_details.ssh_public_keys
 
-  # No features block unless one flag is set: the provider then keeps its own
-  # defaults. Once the block exists, every flag is set explicitly, because a
-  # features block replaces the full LXC feature list.
+  # Emit features only for nesting. The Proxmox API token cannot set other
+  # feature flags, and an explicit false still sends the field to the API.
   dynamic "features" {
-    for_each = anytrue([
-      var.container_details.nesting,
-      var.container_details.keyctl,
-      var.container_details.mknod,
-      var.container_details.fuse,
-      var.container_details.mount,
-    ]) ? [1] : []
+    for_each = var.container_details.nesting ? [1] : []
     content {
-      nesting = var.container_details.nesting
-      keyctl  = var.container_details.keyctl
-      mknod   = var.container_details.mknod
-      fuse    = var.container_details.fuse
-      mount   = var.container_details.mount
+      nesting = true
     }
   }
 
