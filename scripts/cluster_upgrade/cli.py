@@ -36,6 +36,13 @@ _HEALTH_STABLE_SAMPLES = 2
 _VERSION_ATTEMPTS = 12
 _VERSION_INTERVAL = 10.0
 _MERGE_ATTEMPTS = 2
+_DISK_COMMAND = (
+    "for n in $(kubectl get nodes -o name | sed 's|node/||'); do "
+    "printf '%s ' \"$n\"; "
+    "kubectl get --raw /api/v1/nodes/$n/proxy/stats/summary "
+    "| jq -r '.node.fs.availableBytes // 0'; "
+    "done || true"
+)
 
 
 @dataclass(frozen=True)
@@ -229,6 +236,7 @@ def main(deps: Deps) -> int:
     """
     merged_shas: list[str] = []
     talos_pin = ""
+    baseline_disk = ""
     failed = PinKind.OTHER
     try:
         in_scope, out_of_scope = order(deps.forge.open_prs())
@@ -243,6 +251,7 @@ def main(deps: Deps) -> int:
 
         run_all(preconditions(), deps.run)
         baseline = health_snapshot(deps.read_health())
+        baseline_disk = deps.capture(_DISK_COMMAND)
         baseline_kubelets = versions(*_version_outputs(deps))[1]
 
         for pr in in_scope:
@@ -276,6 +285,8 @@ def main(deps: Deps) -> int:
     except Exception as error:  # noqa: BLE001 - any failure must reach the revert path
         reason = _stop_reason(error)
         print(f"Stopped: {reason}")
+        if baseline_disk:
+            print(f"Baseline node disk free bytes: {baseline_disk.strip()}")
         targets = revert_targets(failed, merged_shas)
         if targets:
             try:

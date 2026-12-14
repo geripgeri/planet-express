@@ -10,7 +10,7 @@ Renovate ([ADR-004](ADR-004-renovate.md)) opens one pull request per version
 pin. The operator upgrades the cluster at least twice a month. For each
 upgrade the operator reviews the PRs, merges them, then copies the steps from
 `docs/runbooks/talos-k8s-upgrade.md` into a shell on the host. Every step is
-fixed by the runbook. The work is repetition.
+fixed by the runbook. The work is the same each time.
 
 The runbook exists because the two phases cannot be applied together
 ([ADR-001](ADR-001-kubernetes.md)). A node still on the old Talos rejects a
@@ -18,8 +18,8 @@ machine config whose Kubernetes version is outside its support range. The
 OpenTofu and Terragrunt applies must also follow the recorded order
 ([ADR-002](ADR-002-opentofu-terragrunt.md)). Post-upgrade checks cover Argo CD
 ([ADR-003](ADR-003-argocd.md)) and the coreDNS upstream keeper
-([ADR-023](ADR-023-coredns-upstream-kyverno.md)). Recovery stays a separate,
-operator-owned action ([ADR-015](ADR-015-disaster-recovery.md)).
+([ADR-023](ADR-023-coredns-upstream-kyverno.md)). Recovery stays manual
+([ADR-015](ADR-015-disaster-recovery.md)).
 
 The forge server is Gitea 1.27.3. The official CLI needs a newer release, so
 the tool uses the REST API behind one adapter module. The tool stores no token
@@ -40,10 +40,8 @@ window:
 uv run python -m scripts.cluster_upgrade
 ```
 
-There is no scheduler, no timer, and no unattended merge. The operator keeps
-the human time gate. The operator decides when to start the command. Before
-the run,
-the operator sets `FORGE_URL`, `FORGE_TOKEN`, and `FORGE_REPO` in the host
+The operator picks the window. The tool never merges unattended. Before the
+run, the operator sets `FORGE_URL`, `FORGE_TOKEN`, and `FORGE_REPO` in the host
 environment. The tool reads Argo CD health through `kubectl` and resolves the
 controller address from the live `talos-vms` outputs. It never stores a token.
 
@@ -62,8 +60,8 @@ The run performs these gates in order:
    least 4 vCPU and 4 GB RAM, the Talos provider pinned to `0.12.0` with a
    matching lockfile, a clean git tree on `main`, and `tofu`, `terragrunt`,
    `talosctl`, and `kubectl` on `PATH`. Check for `CrashLoopBackOff` pods in
-   `kube-system` and capture the Argo CD health baseline and the live kubelet
-   version.
+   `kube-system` and capture the Argo CD health baseline, free disk bytes per
+   node, and the live kubelet version.
 3. **Per-pull-request gate.** Refuse a pull request whose head changed since
    discovery. Read the current CI status for each context. A failing check is
    rerun once; a check that still fails stops the run. Merge one pull request
@@ -78,15 +76,15 @@ The run performs these gates in order:
    checks.
 5. **Pin verification after each phase.** Compare the declared pin with the
    live cluster. The Talos server tag must equal the `version` pin, and the
-   kubelet version must equal `v` plus the `kubernetes_version` pin. A
-   final health check updates the current version line in the runbook.
+   kubelet version must equal `v` plus the `kubernetes_version` pin.
 6. **Health check after the full upgrade.** Poll Argo CD application health
    against the baseline after both phases and the section 6 steps finish. Two
    consecutive clean samples end the poll. A change from healthy to unhealthy
    that persists through the poll stops the run. An application that was
    already unhealthy and stays unhealthy does not stop the run, and neither
    does a change from unhealthy to healthy. There is no intermediate health
-   comparison between the two phases.
+   comparison between the two phases. A stop prints the baseline disk bytes.
+   After health passes, update the current version line in the runbook.
 7. **Revert policy.** Stop at the first failed gate or verification and do not
    continue to the next pull request. A Talos phase failure opens a revert PR
    for the Talos pin commit. A Kubernetes phase failure, including the final
@@ -107,12 +105,12 @@ The runbook keeps all manual steps. The tool runs the recorded commands.
 
 **Positive**
 
-- One manual start per upgrade window. Repetition moves out of the operator
-  workflow while the timing decision stays with the operator.
+- One manual start per upgrade window. The tool does the repeated steps. The
+  operator keeps the timing decision.
 - The two-phase order, precondition gates, and per-phase pin checks keep the
   failure modes already documented in the runbook.
-- Health is compared once, at the point where the full upgrade is observable.
-  An already unhealthy application does not block an otherwise good upgrade.
+- Health is checked once, after both phases. An app already unhealthy at
+  baseline does not block the run.
 - The revert PR stays open for review. Its body states the Talos downgrade
   limit.
 - Forge operations stay in one adapter, so a later Forgejo migration changes

@@ -149,6 +149,8 @@ class Runner:
     def capture(self, command: str) -> str:
         self.captures.append(command)
         self.events.append(command)
+        if "stats/summary" in command:
+            return "talos-node-01 6000000000\n"
         if command.startswith("talosctl version"):
             index = min(self._talos_index, len(self._talos) - 1)
             self._talos_index += 1
@@ -364,6 +366,15 @@ def test_sync_regression_reverts_both_pins():
     )
     assert cli.main(deps) == 1
     assert forge.revert_prs[0]["targets"] == [TALOS_MERGED_SHA, K8S_MERGED_SHA]
+
+
+def test_stop_reports_baseline_node_disk(capsys):
+    deps, _forge, _runner, _reader = make_deps(
+        health=[applications(), applications("Degraded")]
+    )
+    assert cli.main(deps) == 1
+    output = capsys.readouterr().out
+    assert "Baseline node disk free bytes: talos-node-01 6000000000" in output
 
 
 def test_baseline_out_of_sync_stays_acceptable():

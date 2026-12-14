@@ -1,7 +1,7 @@
 # Runbook: Talos + Kubernetes Upgrade
 
 Upgrade the Talos cluster (Talos minor/patch + Kubernetes minor). Follow top to
-bottom. Current cluster Talos version: v1.14.6. The worked example below uses
+bottom. Current cluster Talos version: v1.14.8. The worked example below uses
 v1.12.4 → v1.14.0, Kubernetes 1.35.8 → 1.37.0.
 
 ## Automated upgrade
@@ -16,29 +16,26 @@ export FORGE_REPO="<owner>/<repo>"
 uv run python -m scripts.cluster_upgrade
 ```
 
-The operator starts this command by hand. No scheduler or timer starts it,
-and the tool never merges unattended. The operator decides when to start the
-command.
-The full decision is in
+The operator starts this command by hand and picks the window. The tool never
+merges unattended. The full decision is in
 [ADR-024](../decisions/ADR-024-automated-cluster-upgrades.md).
 
 The tool lists all open PRs, selects those whose diff changes only the expected
 version pins, and merges ready ones one at a time. Labels are not required.
 Revert PRs created by this tool are excluded, even when their diff changes the
 same pins.
-It checks the runbook preconditions before the first merge, reruns a failing
-CI check once, and stops if the check still fails. It applies the Talos phase
-first and the Kubernetes phase second, each from its own merged pin, and
-compares the declared pins with the live cluster after each phase. After both
-phases and the section 6 verification steps finish, it compares Argo CD
-application health with its pre-run baseline once. A change from healthy to
-unhealthy stops the run. An application that was already unhealthy and stays
-unhealthy does not stop the run.
+It checks the runbook preconditions before the first merge. It captures the
+Argo CD health baseline and free disk bytes per node. One failing CI check gets
+one rerun; a second failure stops the run. It applies the Talos phase first,
+then the Kubernetes phase, and compares each declared pin with the live
+cluster. After both phases and the section 6 checks, it polls Argo CD health
+against the baseline. A healthy app that turns unhealthy stops the run. An app
+already unhealthy at baseline can stay unhealthy.
 
 Failure behavior:
 
 - The tool stops at the first failed gate or verification. It prints the
-  reason and exits non-zero.
+  reason and the baseline disk bytes, then exits non-zero.
 - A Talos phase failure opens a revert PR for the Talos pin commit. A
   Kubernetes phase failure, including the final health regression, opens a
   revert PR for both pin commits.
@@ -47,11 +44,10 @@ Failure behavior:
 - A stop before any merge opens no revert PR, because no pin commit exists. A
   failure in the runbook version edit after the health check opens no revert PR.
 
-A revert restores declared state in git. **Talos does not downgrade by
-itself.** A node that must return to an older Talos needs a reinstall from the
-installer image; see section 7. Out-of-scope PRs, including the Talos provider
-bump, are reported and left for manual work. The same applies to a pull
-request that changes only the Ansible ISO pin.
+A revert restores git state only. Talos does not downgrade. A node that must go
+back needs a reinstall from the installer image (section 7). Out-of-scope PRs
+stay for manual work: the Talos provider bump and a PR that changes only the
+Ansible ISO pin.
 
 The numbered steps below are the manual path and the exact commands the tool
 runs. Use them for unusual upgrades, provider bumps, and recovery. Keep them
@@ -60,7 +56,7 @@ current when the tool's command set changes.
 ## 0. Control-plane sizing requirement
 
 The control-plane node (`talos-controller-01`) must run with at least
-**4 vCPU / 4 GB RAM** (`vcores = 4`, `vram = 4096` in
+4 vCPU / 4 GB RAM (`vcores = 4`, `vram = 4096` in
 `infrastructure/units/public/proxmox/talos-vms/terragrunt.hcl`). A 2 vCPU /
 2 GB control plane saturates under the Cilium operator reconnect storm, and the
 kube-apiserver fails its lease and health checks. Observed on this cluster:
@@ -130,7 +126,7 @@ gone. See §7 before touching anything.
 
 ## 2. Update version pins
 
-Talos minor and Kubernetes minor must land in **separate applies** (two
+Talos minor and Kubernetes minor must land in separate applies (two
 commits): this module applies the new machine config *before* the Talos
 upgrade, and a node still on the old Talos rejects configs whose Kubernetes
 version is outside its support range (e.g. `version of Kubernetes 1.36.2 is too new to be used with Talos 1.12.4`).
@@ -220,8 +216,8 @@ Notes:
   was replaced.
 
 - The final `null_resource.verify_upgrade` re-checks every node's Talos and
-  Kubernetes version and fails the apply if any node is stale. That is a
-  belt-and-braces guard against partial installs and k8s rollouts. It probes the
+  Kubernetes version and fails the apply if any node is stale. That is an
+  extra guard against partial installs and k8s rollouts. It probes the
   plain-text `talosctl version` output (the JSON form has no `server.tag` key
   and `-o json` is not a valid flag) and prints the raw talosctl output if a
   node never converges, so probe failures fail loudly instead of silently.
@@ -291,7 +287,7 @@ talosctl -n <ip> upgrade \
 talosctl -n <ip> version
 ```
 
-`talosctl version` prints a client tag and a server tag. The **server** tag is the
+`talosctl version` prints a client tag and a server tag. The server tag is the
 one that must read the new version. Do not rely on the `rolling_upgrade` log line:
 after a failed upgrade it reports `Worker <ip> back up after upgrade` because that
 wait loop polls reachability, and a node that never rebooted answers just fine.
