@@ -23,6 +23,20 @@
     - role: garage
       tags: [garage]
 
+# Internal DNS for the Forgejo guests. Public resolvers cannot answer the
+# internal hostname used by the runner registration and ArgoCD repo URLs.
+- name: Forgejo guest DNS
+  hosts: forgejo_server:forgejo_runners
+  gather_facts: false
+  tags: [forgejo, forgejo_runner, forgejo_dns]
+
+  tasks:
+    - name: Set internal DNS resolvers
+      ansible.builtin.template:
+        src: templates/forgejo-resolv.conf.j2
+        dest: /etc/resolv.conf
+        mode: "0644"
+
 # Forgejo server guest setup. Runs after the forgejo-lxc OpenTofu unit
 # provisioned the container and the guest accepts the lxc_admin SSH key.
 - name: Forgejo server guest setup

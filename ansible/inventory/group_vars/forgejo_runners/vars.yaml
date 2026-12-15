@@ -29,5 +29,7 @@
 #
 # Per-host values live in each guest's host vault:
 #
-#   ansible_host:  that guest's address from its own
-#                  network_config.forgejo_runner_* entry, set in the host vault
+#   ansible_host:          that guest's address from its own
+#                          network_config.forgejo_runner_* entry, set in the host vault
+#   forgejo_dns_servers:   list of internal resolver IPs, needed to reach the
+#                          internal git hostname from the guests

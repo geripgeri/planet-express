@@ -16,3 +16,5 @@
 #                                site administration UI
 #   ansible_host:                address part of network_config.forgejo_lxc.ip
 #   forgejo_root_url:            public URL, overriding the placeholder default
+#   forgejo_dns_servers:         list of internal resolver IPs, needed to reach
+#                               the internal git hostname from the guests
