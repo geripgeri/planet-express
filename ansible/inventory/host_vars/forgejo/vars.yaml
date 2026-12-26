@@ -18,3 +18,5 @@
 #   forgejo_root_url:            public URL, overriding the placeholder default
 #   forgejo_dns_servers:         list of internal resolver IPs, needed to reach
 #                               the internal git hostname from the guests
+#   forgejo_migration_allowed_domains: comma-separated allowed migration hosts,
+#                               set to the old Gitea host during migration

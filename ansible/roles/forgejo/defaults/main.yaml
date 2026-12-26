@@ -26,10 +26,14 @@ forgejo_http_port: 3000
 forgejo_ssh_port: 222
 
 # Required secrets. No defaults: Ansible owns app.ini, so every run must render
-# these from the host vault or the template task fails loudly. Values are
-# `openssl rand -hex 32`.
+# these from the host vault or the template task fails loudly. Generate each
+# signing key with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
 # They live in ansible/inventory/host_vars/<host>/vault.sops.yaml together with:
-#   forgejo_admin_password: initial admin password, consumed once by
-#                           `forgejo admin user create` on the guest
+#   forgejo_lfs_jwt_secret:     LFS token signing key
+#   forgejo_admin_password:     initial admin password, consumed once by
+#                               `forgejo admin user create` on the guest
 #   forgejo_oidc_client_secret: Authentik OIDC client secret, entered in the
-#                           site administration UI (not in app.ini)
+#                               site administration UI (not in app.ini)
+#   forgejo_dns_servers:        list of internal resolver IPs
+#   forgejo_migration_allowed_domains: comma-separated host allowlist for
+#                               repository migration (the old Gitea host)
